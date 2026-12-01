@@ -1,0 +1,9 @@
+# 含真实名单的备份 / 导出文件，不要提交
+*备份*.json
+*.xlsx
+*.csv
+
+# 系统杂项
+.DS_Store
+Thumbs.db
+desktop.ini

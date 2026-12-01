@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<!--
+  周末排班表 · Weekend Shift Board
+  单文件、零依赖、离线可用的排班 / 点名小工具
+  许可：MIT
+  用法：双击本文件用浏览器打开；在文件名后加 ?test=1 可跑页内自检
+-->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>周末排班表</title>
+<style>
+:root{
+  --bg:#f4f5f7; --card:#ffffff; --ink:#1f2530; --muted:#6b7280;
+  --line:#e5e7eb; --accent:#2563eb; --danger:#ef4444; --warn:#f59e0b;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font:14px/1.55 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  padding:6px 11px;border:1px solid var(--line);background:#fff;border-radius:9px;
+  cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s;
+}
+.btn:hover{background:#fafbfc;border-color:#cbd2dc}
+.btn.sm{padding:4px 9px;font-size:12.5px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{filter:brightness(1.07);background:var(--accent)}
+.btn.danger{color:var(--danger);border-color:#fbd5d5}
+.btn.danger:hover{background:#fef2f2}
+.icon{
+  border:0;background:transparent;cursor:pointer;color:var(--muted);
+  width:26px;height:26px;border-radius:7px;line-height:1;font-size:13px;
+}
+.icon:hover{background:#f1f3f6;color:var(--ink)}
+
+/* ---------- 顶栏 ---------- */
+.topbar{
+  position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;align-items:center;
+  gap:8px 12px;padding:9px 16px;background:rgba(255,255,255,.94);
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--line);
+}
+.brand{display:flex;align-items:center;gap:8px}
+.title-input{
+  border:1px solid transparent;background:transparent;border-radius:8px;
+  font-size:17px;font-weight:700;padding:3px 6px;width:180px;
+}
+.title-input:hover{border-color:var(--line)}
+.title-input:focus{outline:none;border-color:var(--accent);background:#fff}
+.stats{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:12.5px;color:var(--muted)}
+.stat{display:inline-flex;align-items:center;gap:4px}
+.stat b{color:var(--ink);font-weight:600}
+.stat-total{color:var(--ink);font-weight:600}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c,#9ca3af);flex:0 0 auto}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-left:auto}
+.search{
+  width:130px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;
+}
+.search:focus{outline:none;border-color:var(--accent)}
+.sel{padding:6px 8px;border:1px solid var(--line);border-radius:9px;background:#fff;cursor:pointer}
+.sel:focus{outline:none;border-color:var(--accent)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+.seg button{
+  border:0;background:transparent;padding:6px 11px;cursor:pointer;color:var(--muted);font-size:13px;
+}
+.seg button.on{background:var(--accent);color:#fff}
+.menu{position:relative}
+.menu summary{list-style:none}
+.menu summary::-webkit-details-marker{display:none}
+.menu[open] summary{background:#fafbfc;border-color:#cbd2dc}
+.menu-body{
+  position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:170px;
+  background:#fff;border:1px solid var(--line);border-radius:11px;
+  box-shadow:0 14px 34px rgba(15,23,42,.14);padding:6px;display:flex;flex-direction:column;
+}
+.menu-body button{
+  border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:8px;
+  cursor:pointer;font-size:13px;
+}
+.menu-body button:hover{background:#f3f5f8}
+.warnbar{
+  padding:8px 16px;background:#fff7ed;color:#9a3412;border-bottom:1px solid #fed7aa;font-size:13px;
+}
+
+/* ---------- 卡片区 ---------- */
+.grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(430px,1fr));
+  gap:14px;padding:16px 16px 90px;align-items:start;
+}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:12px 13px 10px;box-shadow:0 1px 2px rgba(15,23,42,.04);
+}
+.card-head{display:flex;align-items:center;gap:8px}
+.card-head h2{font-size:15px;font-weight:650;letter-spacing:.2px}
+.card-head .tm{color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+.card-head .count{
+  font-size:12px;color:var(--muted);background:#f3f5f8;border-radius:999px;padding:1px 8px;
+}
+.card-head .grow{flex:1}
+.note{color:var(--muted);font-size:12.5px;margin-top:4px}
+.chips{
+  display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 8px;min-height:36px;
+  padding:4px;border-radius:9px;border:1px dashed transparent;transition:background .15s,border-color .15s;
+}
+.chips.over{background:#eff6ff;border-color:#bfdbfe}
+.hint{color:#9aa3af;font-size:12.5px;padding:6px 2px}
+.chip{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 5px;
+  border:1px solid var(--line);border-radius:999px;background:#fff;cursor:pointer;
+  user-select:none;transition:box-shadow .12s,border-color .12s;
+}
+.chip:hover{border-color:#cbd2dc;box-shadow:0 1px 4px rgba(15,23,42,.08)}
+.chip.sel{border-color:var(--accent);box-shadow:0 0 0 2px rgba(37,99,235,.18)}
+.chip.dragging{opacity:.45}
+.chip .pick{width:13px;height:13px;margin:0;cursor:pointer;accent-color:var(--accent)}
+.chip .drag{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.chip .nm{font-size:13.5px;line-height:1.3}
+.chip .st-txt{display:none}
+.dropmark{display:inline-block;width:3px;height:20px;background:var(--accent);border-radius:2px;margin:0 -1px}
+.group{width:100%;margin:2px 0 6px}
+.glabel{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);margin:4px 0 5px}
+.gchips{display:flex;flex-wrap:wrap;gap:6px}
+.addrow{display:flex;gap:6px;align-items:center;margin-top:2px}
+.add-input{
+  flex:1;min-width:0;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:#fcfcfd;
+}
+.add-input:focus{outline:none;border-color:var(--accent);background:#fff}
+.empty-big{color:var(--muted);text-align:center;padding:60px 16px;font-size:14px}
+
+/* ---------- 总表 ---------- */
+.tblwrap{padding:16px 16px 90px}
+.tbl{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tbl th,.tbl td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--line);font-size:13.5px}
+.tbl th{background:#f9fafb;font-weight:600;color:var(--muted);cursor:pointer;user-select:none;white-space:nowrap}
+.tbl th:hover{color:var(--ink)}
+.tbl th .arrow{color:var(--accent);margin-left:4px}
+.tbl tbody tr:hover{background:#fbfcfd}
+.tbl tr:last-child td{border-bottom:0}
+.st-btn{
+  display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:#fff;
+  border-radius:999px;padding:2px 9px;cursor:pointer;font-size:12.5px;
+}
+.st-btn:hover{border-color:#cbd2dc}
+.tbl-empty{color:var(--muted);padding:30px;text-align:center}
+
+/* ---------- 底部批量条 ---------- */
+.batchbar{
+  position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:50;
+  display:flex;align-items:center;gap:8px;background:#111827;color:#fff;
+  padding:8px 12px;border-radius:12px;box-shadow:0 10px 30px rgba(15,23,42,.28);
+}
+.batchbar .bsel{font-size:13px}
+.batchbar .bsel b{color:#fff}
+.batchbar .btn{background:rgba(255,255,255,.12);border-color:transparent;color:#fff}
+.batchbar .btn:hover{background:rgba(255,255,255,.22)}
+.batchbar .btn.danger{color:#fecaca}
+
+/* ---------- 弹层 ---------- */
+.pop{
+  position:fixed;z-index:80;background:#fff;border:1px solid var(--line);border-radius:11px;
+  box-shadow:0 16px 40px rgba(15,23,42,.18);padding:6px;min-width:180px;
+}
+.pop-title{font-size:12px;color:var(--muted);padding:4px 8px 6px}
+.pop button{
+  display:flex;align-items:center;gap:7px;width:100%;border:0;background:transparent;
+  text-align:left;padding:7px 9px;border-radius:8px;cursor:pointer;font-size:13px;
+}
+.pop button:hover{background:#f3f5f8}
+.pop button.cur{background:#eff6ff;font-weight:600}
+.pop button.danger{color:var(--danger)}
+.pop-sep{height:1px;background:var(--line);margin:5px 2px}
+.mask{
+  position:fixed;inset:0;z-index:90;background:rgba(15,23,42,.38);
+  display:flex;align-items:center;justify-content:center;padding:16px;
+}
+.modal{
+  background:#fff;border-radius:15px;width:100%;max-width:540px;max-height:88vh;overflow:auto;
+  padding:18px 20px;box-shadow:0 24px 60px rgba(15,23,42,.28);
+}
+.modal h3{font-size:16px;margin-bottom:14px}
+.field{display:flex;align-items:center;gap:10px;margin-bottom:11px}
+.field label{width:64px;flex:0 0 auto;color:var(--muted);font-size:13px}
+.field input,.field select,.field textarea{
+  flex:1;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;
+}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--accent)}
+.field textarea{min-height:150px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;line-height:1.6}
+.err{color:var(--danger);font-size:12.5px;margin:-4px 0 10px 74px;min-height:16px}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.preview{
+  border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0;background:#fbfcfd;
+  font-size:12.5px;max-height:220px;overflow:auto;white-space:pre-wrap;
+}
+.status-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.status-row input[type=text]{flex:1;min-width:0;padding:6px 9px;border:1px solid var(--line);border-radius:8px}
+.status-row input[type=color]{width:36px;height:32px;padding:2px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.help p{margin-bottom:10px;font-size:13.5px;line-height:1.7}
+.help b{color:var(--ink)}
+.toast{
+  position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:100;
+  background:rgba(17,24,39,.92);color:#fff;padding:8px 16px;border-radius:10px;font-size:13px;
+  box-shadow:0 8px 24px rgba(15,23,42,.25);
+}
+.print-head{display:none}
+
+@media (max-width:720px){
+  .grid{grid-template-columns:1fr;padding:12px 10px 90px}
+  .tools{margin-left:0;width:100%}
+  .title-input{width:140px}
+  .search{flex:1}
+  .batchbar{left:8px;right:8px;transform:none;flex-wrap:wrap;justify-content:center}
+  .card-head h2{font-size:14px}
+}
+
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff;color:#000;font-size:12px}
+  .topbar,.batchbar,.addrow,.icon,.menu,.warnbar,.toast,.pop,.mask,.no-print{display:none!important}
+  .print-head{display:block;margin-bottom:6mm;border-bottom:1.5px solid #000;padding-bottom:3mm}
+  .print-head h1{font-size:17pt}
+  .print-sub{color:#444;font-size:9pt;margin-top:1mm}
+  .grid{display:block;padding:0;gap:0}
+  .tblwrap{padding:0}
+  .card{
+    break-inside:avoid;page-break-inside:avoid;border:1px solid #999;box-shadow:none;
+    margin:0 0 5mm;padding:3mm 3mm 2mm;border-radius:0;
+  }
+  .card-head h2{font-size:11.5pt}
+  .chips{min-height:0;margin:2mm 0 0;padding:0;border:0}
+  .chip{border:1px solid #bbb;background:#fff;padding:1mm 2.5mm;gap:3px}
+  .chip .pick{display:none}
+  .chip .nm{font-size:10.5pt}
+  .chip .st-txt{display:inline;font-size:8pt;color:#333;margin-left:2px}
+  .dot{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .hint{display:none}
+  .tbl{border-color:#888}
+  .tbl th{background:#eee;color:#000;cursor:default}
+  .tbl th .arrow{display:none}
+  .tbl td,.tbl th{border-color:#aaa;font-size:10pt;padding:1.6mm 2.5mm}
+  tr{break-inside:avoid}
+  .st-btn{border:0;padding:0;cursor:default}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <input id="titleInput" class="title-input" value="周末排班表" aria-label="表格标题" maxlength="40">
+  </div>
+  <div id="stats" class="stats"></div>
+  <div class="tools">
+    <input id="search" class="search" type="search" placeholder="搜姓名…" aria-label="搜索姓名">
+    <select id="filterStatus" class="sel" aria-label="按状态筛选"></select>
+    <select id="sortMode" class="sel" aria-label="排序方式">
+      <option value="time">时段顺序</option>
+      <option value="pinyin">姓名拼音</option>
+      <option value="manual">手动拖拽</option>
+    </select>
+    <div class="seg" id="viewSeg">
+      <button type="button" data-view="cards" class="on">卡片</button>
+      <button type="button" data-view="table">总表</button>
+    </div>
+    <button type="button" class="btn" id="btnAddSlot">＋ 时段</button>
+    <button type="button" class="btn" id="btnBulk">智能粘贴</button>
+    <button type="button" class="btn" id="btnXlsx">导出 Excel</button>
+    <button type="button" class="btn" id="btnCsv">导出 CSV</button>
+    <button type="button" class="btn" id="btnPrint">打印</button>
+    <details class="menu" id="moreMenu">
+      <summary class="btn">更多 ▾</summary>
+      <div class="menu-body">
+        <button type="button" id="btnBackup">备份 JSON</button>
+        <button type="button" id="btnRestore">恢复 JSON</button>
+        <button type="button" id="btnReset">恢复初始名单</button>
+        <button type="button" id="btnStatuses">管理状态标签</button>
+        <button type="button" id="btnHelp">使用说明</button>
+      </div>
+    </details>
+  </div>
+</header>
+
+<div id="storageWarn" class="warnbar" hidden>
+  这个浏览器不允许本地保存，本次改动刷新后会丢。请用「更多 → 备份 JSON」保存一份。
+</div>
+
+<div class="print-head" id="printHead"></div>
+
+<main id="board"></main>
+
+<div id="batchbar" class="batchbar" hidden></div>
+<div id="modalRoot"></div>
+<div id="toast" class="toast" hidden></div>
+<pre id="testlog" hidden style="margin:16px;padding:12px;background:#111827;color:#a7f3d0;font-size:12px;white-space:pre-wrap;border-radius:10px"></pre>
+<div id="testxlsx" hidden></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ==================== 1. 常量与预置数据 ==================== */
+var KEY = 'paiban-v1';
+var DAYS = ['周一','周二','周三','周四','周五','周六','周日'];
+var DEFAULT_STATUSES = [
+  { id:'s_un',  label:'未确认', color:'#f59e0b' },
+  { id:'s_ok',  label:'已确认', color:'#10b981' },
+  { id:'s_off', label:'请假',   color:'#ef4444' },
+  { id:'s_in',  label:'已到场', color:'#3b82f6' }
+];
+var SEED_SLOTS = [
+  { day:'周六', period:'上午', start:'08:30', end:'10:00' },
+  { day:'周六', period:'上午', start:'10:30', end:'12:00' },
+  { day:'周六', period:'下午', start:'14:30', end:'16:00' },
+  { day:'周日', period:'上午', start:'08:30', end:'10:00' },
+  { day:'周日', period:'上午', start:'10:30', end:'12:00' },
+  { day:'周日', period:'下午', start:'14:30', end:'16:00' }
+];
+var SEED_NAMES = [
+  ['张三','李四','王五','赵六'],
+  ['钱七','孙八'],
+  ['周九','吴十'],
+  ['郑一'],
+  ['王二','冯三'],
+  ['陈四']
+];
+
+var CN = new Intl.Collator('zh-Hans-CN', { sensitivity:'base' });
+
+/* ==================== 2. 小工具 ==================== */
+function pad2(n){ return (n<10?'0':'')+n; }
+function esc(s){
+  return String(s==null?'':s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function uid(p){ return p + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+function $(sel, root){ return (root||document).querySelector(sel); }
+function $$(sel, root){ return Array.prototype.slice.call((root||document).querySelectorAll(sel)); }
+function mins(hhmm){
+  var m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm==null?'':hhmm).trim());
+  return m ? (parseInt(m[1],10)*60 + parseInt(m[2],10)) : NaN;
+}
+function normTime(h,m){ return pad2(parseInt(h,10))+':'+pad2(parseInt(m,10)); }
+function todayStamp(){
+  var d = new Date();
+  return String(d.getFullYear()) + pad2(d.getMonth()+1) + pad2(d.getDate());
+}
+
+/* ==================== 3. 数据构造 ==================== */
+function buildSeed(){
+  var slots = SEED_SLOTS.map(function(s,i){
+    return { id:'sl'+(i+1), day:s.day, period:s.period, start:s.start, end:s.end, note:'' };
+  });
+  var entries = [];
+  var n = 0;
+  slots.forEach(function(slot,i){
+    SEED_NAMES[i].forEach(function(name,j){
+      n++;
+      entries.push({ id:'e'+n, slotId:slot.id, name:name, statusId:'s_un', rank:j+1 });
+    });
+  });
+  return {
+    version:1,
+    slots: slots,
+    entries: entries,
+    statuses: DEFAULT_STATUSES.map(function(s){ return {id:s.id,label:s.label,color:s.color}; }),
+    settings: {
+      title:'周末排班表', sortMode:'time', view:'cards', tableSort:'slot',
+      query:'', filterStatus:'', groupByStatus:false
+    }
+  };
+}
+
+function normalize(d){
+  var st = d.settings || {};
+  return {
+    version:1,
+    slots: (d.slots||[]).map(function(s){
+      return { id:s.id||uid('s'), day:s.day||'周六', period:s.period||'',
+               start:s.start||'09:00', end:s.end||'11:00', note:s.note||'' };
+    }),
+    entries: (d.entries||[]).map(function(e,i){
+      return { id:e.id||uid('e'), slotId:e.slotId, name:String(e.name||''),
+               statusId:e.statusId||'s_un', rank:(typeof e.rank==='number'?e.rank:i+1) };
+    }).filter(function(e){ return e.name && e.slotId; }),
+    statuses: (d.statuses && d.statuses.length ? d.statuses : DEFAULT_STATUSES).map(function(s){
+      return { id:s.id||uid('st'), label:s.label||'状态', color:s.color||'#9ca3af' };
+    }),
+    settings: {
+      title: st.title || '周末排班表',
+      sortMode: st.sortMode || 'time',
+      view: st.view || 'cards',
+      tableSort: st.tableSort || 'slot',
+      query: '',
+      filterStatus: '',
+      groupByStatus: !!st.groupByStatus
+    }
+  };
+}
+
+/* ==================== 4. 查询 ==================== */
+function slotById(id){ for(var i=0;i<state.slots.length;i++){ if(state.slots[i].id===id) return state.slots[i]; } return null; }
+function entryById(id){ for(var i=0;i<state.entries.length;i++){ if(state.entries[i].id===id) return state.entries[i]; } return null; }
+function statusById(id){ for(var i=0;i<state.statuses.length;i++){ if(state.statuses[i].id===id) return state.statuses[i]; } return null; }
+function statusLabel(id){ var s = statusById(id); return s ? s.label : '未分类'; }
+function statusIndex(id){ for(var i=0;i<state.statuses.length;i++){ if(state.statuses[i].id===id) return i; } return 99; }
+function entriesOf(slotId){
+  return state.entries.filter(function(e){ return e.slotId===slotId; });
+}
+function maxRank(slotId){
+  var m = 0;
+  entriesOf(slotId).forEach(function(e){ if(e.rank>m) m = e.rank; });
+  return m;
+}
+function slotKey(s){
+  var d = DAYS.indexOf(s.day);
+  var t = mins(s.start);
+  return [ d<0?99:d, isNaN(t)?99999:t ];
+}
+function compareSlots(a,b){
+  var ka = slotKey(a), kb = slotKey(b);
+  if(ka[0]!==kb[0]) return ka[0]-kb[0];
+  return ka[1]-kb[1];
+}
+function sortedSlots(){
+  return state.slots.slice().sort(compareSlots);
+}
+function sortEntries(list){
+  var out = list.slice();
+  if(state.settings.sortMode === 'pinyin'){
+    out.sort(function(a,b){
+      var r = CN.compare(a.name, b.name);
+      return r !== 0 ? r : (a.rank - b.rank);
+    });
+  } else {
+    out.sort(function(a,b){
+      return (a.rank - b.rank) || CN.compare(a.name, b.name);
+    });
+  }
+  return out;
+}
+function matchEntry(e){
+  var q = (state.settings.query||'').trim().toLowerCase();
+  var f = state.settings.filterStatus || '';
+  if(f && e.statusId !== f) return false;
+  if(q && String(e.name).toLowerCase().indexOf(q) < 0) return false;
+  return true;
+}
+function isFiltering(){
+  return !!((state.settings.query||'').trim() || state.settings.filterStatus);
+}
+
+/* ==================== 5. 解析 ==================== */
+function parseLoose(text){
+  var raw = String(text==null?'':text).split(/[、,，;；\s]+/);
+  var out = [], seen = {};
+  raw.forEach(function(s){
+    s = s.trim().replace(/^[、,，;；:：]+|[、,，;；:：]+$/g,'');
+    if(!s || seen[s]) return;
+    seen[s] = 1; out.push(s);
+  });
+  return out;
+}
+function parseBulk(text){
+  var re = /^(?:周|星期)\s*([一二三四五六日天])\s*(上午|下午|晚上|中午)?\s*(\d{1,2})\s*[:：]\s*(\d{2})\s*(?:[-–—~\/]|至|到)\s*(\d{1,2})\s*[:：]\s*(\d{2})\s*[，,]?\s*(?:名单)?\s*[：:]\s*(.*)$/;
+  var out = [];
+  String(text||'').split(/\r?\n/).forEach(function(line){
+    line = line.trim();
+    if(!line) return;
+    var m = re.exec(line);
+    if(!m) return;
+    var dayChar = m[1] === '天' ? '日' : m[1];
+    out.push({
+      day: '周' + dayChar,
+      period: (m[2]||''),
+      start: normTime(m[3], m[4]),
+      end: normTime(m[5], m[6]),
+      names: parseLoose(m[7])
+    });
+  });
+  return out;
+}
+
+/* ==================== 6. 状态与持久化 ==================== */
+var state = null;
+var selected = {};
+var popEl = null;
+var dragId = null;
+var TEST = false;
+var saveTimer = null;
+
+function load(){
+  try{
+    var raw = localStorage.getItem(KEY);
+    if(raw){
+      var d = JSON.parse(raw);
+      if(d && d.version === 1 && Array.isArray(d.slots) && Array.isArray(d.entries)) return normalize(d);
+    }
+  }catch(err){}
+  return buildSeed();
+}
+function save(){
+  if(TEST) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(writeNow, 250);
+}
+function writeNow(){
+  try{
+    localStorage.setItem(KEY, JSON.stringify(state));
+    var w = document.getElementById('storageWarn');
+    if(w) w.hidden = true;
+  }catch(err){
+    var w2 = document.getElementById('storageWarn');
+    if(w2) w2.hidden = false;
+  }
+}
+function selCount(){ return Object.keys(selected).filter(function(k){ return selected[k]; }).length; }
+
+/* ==================== 7. 渲染 ==================== */
+function render(){
+  ensureRefs();
+  var ti = document.getElementById('titleInput');
+  if(ti && document.activeElement !== ti) ti.value = state.settings.title || '周末排班表';
+  renderStats();
+  renderFilterOptions();
+  var sm = document.getElementById('sortMode');
+  if(sm) sm.value = state.settings.sortMode;
+  $$('#viewSeg button').forEach(function(b){
+    b.classList.toggle('on', b.getAttribute('data-view') === state.settings.view);
+  });
+  var board = document.getElementById('board');
+  board.innerHTML = state.settings.view === 'table' ? renderTable() : renderCards();
+  renderBatchBar();
+  renderPrintHead();
+  closePop();
+}
+
+function ensureRefs(){
+  var ids = {};
+  state.statuses.forEach(function(s){ ids[s.id] = 1; });
+  state.entries.forEach(function(e){ if(!ids[e.statusId]) e.statusId = state.statuses[0].id; });
+}
+
+function renderStats(){
+  var el = document.getElementById('stats');
+  if(!el) return;
+  var counts = {};
+  state.statuses.forEach(function(s){ counts[s.id] = 0; });
+  state.entries.forEach(function(e){ counts[e.statusId] = (counts[e.statusId]||0) + 1; });
+  var h = '<span class="stat-total">共 ' + state.entries.length + ' 人次</span>';
+  state.statuses.forEach(function(s){
+    h += '<span class="stat"><i class="dot" style="--c:' + s.color + '"></i>' + esc(s.label) +
+         ' <b>' + (counts[s.id]||0) + '</b></span>';
+  });
+  el.innerHTML = h;
+}
+
+function renderFilterOptions(){
+  var sel = document.getElementById('filterStatus');
+  if(!sel) return;
+  var h = '<option value="">全部状态</option>';
+  state.statuses.forEach(function(s){
+    h += '<option value="' + s.id + '">' + esc(s.label) + '</option>';
+  });
+  sel.innerHTML = h;
+  sel.value = state.settings.filterStatus || '';
+}
+
+function renderCards(){
+  var slots = sortedSlots();
+  if(!slots.length) return '<div class="empty-big">还没有时段，点右上角「＋ 时段」开始。</div>';
+  var h = '<div class="grid">';
+  slots.forEach(function(slot){
+    var all = sortEntries(entriesOf(slot.id));
+    var shown = all.filter(matchEntry);
+    h += cardHTML(slot, shown, all.length);
+  });
+  h += '</div>';
+  return h;
+}
+
+function cardHTML(slot, shown, total){
+  var h = '<section class="card" data-slot="' + slot.id + '">';
+  h += '<header class="card-head">';
+  h += '<h2>' + esc(slot.day) + esc(slot.period||'') + ' <span class="tm">' + esc(slot.start) + '–' + esc(slot.end) + '</span></h2>';
+  var cnt = (isFiltering() && shown.length !== total) ? (shown.length + '/' + total) : String(total);
+  h += '<span class="count">' + cnt + ' 人</span>';
+  h += '<span class="grow"></span>';
+  h += '<button type="button" class="icon" data-act="edit-slot" data-slot="' + slot.id + '" title="编辑时段">✎</button>';
+  h += '<button type="button" class="icon" data-act="del-slot" data-slot="' + slot.id + '" title="删除时段">✕</button>';
+  h += '</header>';
+  if(slot.note) h += '<p class="note">' + esc(slot.note) + '</p>';
+  h += '<div class="chips" data-slot="' + slot.id + '">';
+  if(!shown.length){
+    h += '<span class="hint">' + (total ? '没有符合筛选条件的姓名' : '还没有人，在下面输入添加') + '</span>';
+  } else if(state.settings.groupByStatus){
+    state.statuses.forEach(function(st){
+      var g = shown.filter(function(e){ return e.statusId === st.id; });
+      if(!g.length) return;
+      h += '<div class="group"><span class="glabel"><i class="dot" style="--c:' + st.color + '"></i>' +
+           esc(st.label) + ' ' + g.length + '</span><div class="gchips">' + g.map(chipHTML).join('') + '</div></div>';
+    });
+    var known = state.statuses.map(function(s){ return s.id; });
+    var odd = shown.filter(function(e){ return known.indexOf(e.statusId) < 0; });
+    if(odd.length) h += '<div class="group"><div class="gchips">' + odd.map(chipHTML).join('') + '</div></div>';
+  } else {
+    h += shown.map(chipHTML).join('');
+  }
+  h += '</div>';
+  h += '<div class="addrow" data-slot="' + slot.id + '">';
+  h += '<input class="add-input" type="text" placeholder="输入姓名回车添加，可一次粘多个（顿号/逗号/空格分隔）">';
+  h += '<button type="button" class="btn sm" data-act="add" data-slot="' + slot.id + '">添加</button>';
+  h += '</div></section>';
+  return h;
+}
+
+function chipHTML(e){
+  var st = statusById(e.statusId) || { label:'未分类', color:'#9ca3af' };
+  var sel = selected[e.id] ? ' sel' : '';
+  return '<span class="chip' + sel + '" data-entry="' + e.id + '">' +
+    '<input type="checkbox" class="pick"' + (sel ? ' checked' : '') + ' aria-label="选择">' +
+    '<span class="drag" draggable="true" title="' + esc(st.label) + ' · 点击改状态">' +
+    '<i class="dot" style="--c:' + st.color + '"></i>' +
+    '<span class="nm">' + esc(e.name) + '</span>' +
+    (e.statusId !== state.statuses[0].id ? '<span class="st-txt">' + esc(st.label) + '</span>' : '') +
+    '</span></span>';
+}
+
+function renderTable(){
+  var rows = state.entries.map(function(e){ return { e:e, s:slotById(e.slotId) }; }).filter(function(r){ return matchEntry(r.e); });
+  var mode = state.settings.tableSort || 'slot';
+  rows.sort(function(a,b){
+    if(mode === 'name') return CN.compare(a.e.name, b.e.name);
+    if(mode === 'status') return statusIndex(a.e.statusId) - statusIndex(b.e.statusId) || CN.compare(a.e.name, b.e.name);
+    if(!a.s || !b.s) return 0;
+    return compareSlots(a.s, b.s) || (a.e.rank - b.e.rank);
+  });
+  var arrow = function(k){ return mode === k ? '<span class="arrow">▲</span>' : ''; };
+  var h = '<div class="tblwrap"><table class="tbl"><thead><tr>';
+  h += '<th data-sort="name">姓名' + arrow('name') + '</th>';
+  h += '<th data-sort="slot">时段' + arrow('slot') + '</th>';
+  h += '<th data-sort="status">状态' + arrow('status') + '</th>';
+  h += '</tr></thead><tbody>';
+  if(!rows.length){
+    h += '<tr><td colspan="3" class="tbl-empty">没有符合条件的记录</td></tr>';
+  }
+  rows.forEach(function(r){
+    var st = statusById(r.e.statusId) || { label:'未分类', color:'#9ca3af' };
+    h += '<tr><td>' + esc(r.e.name) + '</td>';
+    h += '<td>' + (r.s ? esc(r.s.day) + esc(r.s.period||'') + ' ' + esc(r.s.start) + '–' + esc(r.s.end) : '—') + '</td>';
+    h += '<td><button type="button" class="st-btn" data-entry="' + r.e.id + '">' +
+         '<i class="dot" style="--c:' + st.color + '"></i>' + esc(st.label) + '</button></td></tr>';
+  });
+  h += '</tbody></table></div>';
+  return h;
+}
+
+function renderBatchBar(){
+  var bar = document.getElementById('batchbar');
+  if(!bar) return;
+  var n = selCount();
+  if(!n){ bar.hidden = true; bar.innerHTML = ''; return; }
+  bar.hidden = false;
+  bar.innerHTML = '<span class="bsel">已选 <b>' + n + '</b> 人</span>' +
+    '<button type="button" class="btn sm" data-act="bset">设为状态…</button>' +
+    '<button type="button" class="btn sm" data-act="bmove">移动到时段…</button>' +
+    '<button type="button" class="btn sm danger" data-act="bdel">删除</button>' +
+    '<button type="button" class="btn sm" data-act="bclear">取消选择</button>';
+}
+
+function renderPrintHead(){
+  var ph = document.getElementById('printHead');
+  if(!ph) return;
+  var d = new Date();
+  var counts = {};
+  state.entries.forEach(function(e){ counts[e.statusId] = (counts[e.statusId]||0)+1; });
+  var parts = state.statuses.map(function(s){ return s.label + ' ' + (counts[s.id]||0); }).join(' · ');
+  ph.innerHTML = '<h1>' + esc(state.settings.title || '周末排班表') + '</h1>' +
+    '<div class="print-sub">共 ' + state.entries.length + ' 人次 · ' + esc(parts) +
+    ' · 打印于 ' + d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate()) + '</div>';
+}
+
+/* ==================== 8. 弹层 ==================== */
+function closePop(){ if(popEl){ popEl.remove(); popEl = null; } }
+
+function showPop(anchor, html, onPick){
+  closePop();
+  var pop = document.createElement('div');
+  pop.className = 'pop';
+  pop.innerHTML = html;
+  document.body.appendChild(pop);
+  var r = anchor.getBoundingClientRect();
+  var w = pop.offsetWidth, h = pop.offsetHeight;
+  var left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+  var top = r.bottom + 6;
+  if(top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+  pop.style.left = left + 'px';
+  pop.style.top = top + 'px';
+  pop.addEventListener('click', function(ev){
+    var b = ev.target.closest('button');
+    if(b) onPick(b);
+  });
+  popEl = pop;
+}
+
+function statusPopHTML(title, curId){
+  var h = '<div class="pop-title">' + esc(title) + '</div>';
+  state.statuses.forEach(function(s){
+    h += '<button type="button" data-st="' + s.id + '"' + (s.id === curId ? ' class="cur"' : '') + '>' +
+      '<i class="dot" style="--c:' + s.color + '"></i>' + esc(s.label) + (s.id === curId ? ' ✓' : '') + '</button>';
+  });
+  h += '<div class="pop-sep"></div><button type="button" data-del="1" class="danger">删除</button>';
+  return h;
+}
+
+function openStatusPop(anchor, entryId){
+  var e = entryById(entryId);
+  if(!e) return;
+  showPop(anchor, statusPopHTML('标记状态 · ' + e.name, e.statusId), function(b){
+    if(b.getAttribute('data-del')){
+      var idx = state.entries.indexOf(e);
+      if(idx >= 0) state.entries.splice(idx, 1);
+      delete selected[e.id];
+      toast('已删除 ' + e.name);
+    } else {
+      var st = b.getAttribute('data-st');
+      if(st) e.statusId = st;
+    }
+    closePop(); save(); render();
+  });
+}
+
+function openBatchStatusPop(anchor){
+  var ids = Object.keys(selected).filter(function(k){ return selected[k]; });
+  if(!ids.length) return;
+  showPop(anchor, statusPopHTML('批量标记 ' + ids.length + ' 人', null), function(b){
+    var st = b.getAttribute('data-st');
+    if(b.getAttribute('data-del')){
+      state.entries = state.entries.filter(function(e){ return ids.indexOf(e.id) < 0; });
+      selected = {};
+    } else if(st){
+      ids.forEach(function(id){ var e = entryById(id); if(e) e.statusId = st; });
+    }
+    closePop(); save(); render();
+  });
+}
+
+function openMovePop(anchor){
+  var ids = Object.keys(selected).filter(function(k){ return selected[k]; });
+  if(!ids.length) return;
+  var h = '<div class="pop-title">移动到</div>';
+  sortedSlots().forEach(function(s){
+    h += '<button type="button" data-slot="' + s.id + '">' + esc(s.day) + esc(s.period||'') + ' ' +
+      esc(s.start) + '–' + esc(s.end) + '</button>';
+  });
+  showPop(anchor, h, function(b){
+    var sid = b.getAttribute('data-slot');
+    if(sid){
+      ids.forEach(function(id){
+        var e = entryById(id);
+        if(e && e.slotId !== sid){ e.slotId = sid; e.rank = maxRank(sid) + 1; }
+      });
+      var t = slotById(sid);
+      toast('已移动 ' + ids.length + ' 人到「' + (t.day + (t.period||'')) + '」');
+    }
+    closePop(); save(); render();
+  });
+}
+
+/* ==================== 9. 弹窗 ==================== */
+function openModal(html){
+  var root = document.getElementById('modalRoot');
+  root.innerHTML = '<div class="mask"><div class="modal" role="dialog">' + html + '</div></div>';
+  var mask = root.querySelector('.mask');
+  mask.addEventListener('mousedown', function(ev){ if(ev.target === mask) closeModal(); });
+  return root.querySelector('.modal');
+}
+function closeModal(){
+  var root = document.getElementById('modalRoot');
+  if(root) root.innerHTML = '';
+}
+
+function openSlotModal(slotId){
+  var slot = slotId ? slotById(slotId) : null;
+  var isNew = !slot;
+  var s = slot || { day:'周六', period:'上午', start:'09:00', end:'11:00', note:'' };
+  var dayOpts = DAYS.map(function(d){
+    return '<option value="' + d + '"' + (d === s.day ? ' selected' : '') + '>' + d + '</option>';
+  }).join('');
+  var halfOpts = ['上午','下午','晚上',''].map(function(p){
+    return '<option value="' + p + '"' + ((s.period||'') === p ? ' selected' : '') + '>' + (p || '（不区分）') + '</option>';
+  }).join('');
+  var m = openModal(
+    '<h3>' + (isNew ? '添加时段' : '编辑时段') + '</h3>'
+    + '<div class="field"><label>星期</label><select id="fDay">' + dayOpts + '</select></div>'
+    + '<div class="field"><label>半天</label><select id="fPeriod">' + halfOpts + '</select></div>'
+    + '<div class="field"><label>开始</label><input id="fStart" type="time" value="' + esc(s.start) + '"></div>'
+    + '<div class="field"><label>结束</label><input id="fEnd" type="time" value="' + esc(s.end) + '"></div>'
+    + '<div class="field"><label>备注</label><input id="fNote" type="text" maxlength="60" value="' + esc(s.note||'') + '" placeholder="可留空，例如“新老生交接”"></div>'
+    + '<div class="err" id="slotErr"></div>'
+    + '<div class="modal-actions"><button type="button" class="btn" id="mCancel">取消</button>'
+    + '<button type="button" class="btn primary" id="mSave">保存</button></div>'
+  );
+  m.querySelector('#mCancel').onclick = closeModal;
+  m.querySelector('#mSave').onclick = function(){
+    var day = m.querySelector('#fDay').value;
+    var period = m.querySelector('#fPeriod').value;
+    var start = m.querySelector('#fStart').value;
+    var end = m.querySelector('#fEnd').value;
+    var note = m.querySelector('#fNote').value.trim();
+    var err = m.querySelector('#slotErr');
+    if(!day){ err.textContent = '请选择星期'; return; }
+    if(!start || !end || isNaN(mins(start)) || isNaN(mins(end))){ err.textContent = '时间格式不对'; return; }
+    if(mins(start) >= mins(end)){ err.textContent = '结束时间必须晚于开始时间'; return; }
+    if(isNew){
+      state.slots.push({ id:uid('s'), day:day, period:period, start:start, end:end, note:note });
+    } else {
+      slot.day = day; slot.period = period; slot.start = start; slot.end = end; slot.note = note;
+    }
+    closeModal(); save(); render(); toast(isNew ? '已添加时段' : '已保存');
+  };
+}
+
+function delSlot(slotId){
+  var slot = slotById(slotId);
+  if(!slot) return;
+  var n = entriesOf(slotId).length;
+  var msg = '删除「' + slot.day + (slot.period||'') + ' ' + slot.start + '–' + slot.end + '」？';
+  if(n) msg += '\n该时段的 ' + n + ' 个人会一起删除。';
+  if(!confirm(msg)) return;
+  state.slots = state.slots.filter(function(s){ return s.id !== slotId; });
+  state.entries = state.entries.filter(function(e){ return e.slotId !== slotId; });
+  selected = {};
+  save(); render(); toast('已删除时段');
+}
+
+function addNames(slotId, text){
+  var names = parseLoose(text);
+  if(!names.length){ toast('没有识别到姓名'); return; }
+  var exists = {};
+  entriesOf(slotId).forEach(function(e){ exists[e.name] = 1; });
+  var rank = maxRank(slotId);
+  var added = 0, dup = 0;
+  var firstStatus = state.statuses[0].id;
+  names.forEach(function(n){
+    if(exists[n]){ dup++; return; }
+    exists[n] = 1;
+    state.entries.push({ id:uid('e'), slotId:slotId, name:n, statusId:firstStatus, rank:++rank });
+    added++;
+  });
+  save(); render();
+  if(added && dup) toast('添加 ' + added + ' 人，' + dup + ' 人已存在');
+  else if(added) toast('添加 ' + added + ' 人');
+  else toast('这几个人都已经在名单里了');
+}
+
+function openBulkModal(){
+  var m = openModal(
+    '<h3>智能粘贴</h3>'
+    + '<p style="color:#6b7280;font-size:13px;margin-bottom:8px">把「周六上午8:30-10:00，名单：张三、李四」这样的整段文字粘进来，一行一个时段，会自动建好时段并填入姓名。</p>'
+    + '<div class="field" style="align-items:flex-start"><label style="padding-top:7px">内容</label>'
+    + '<textarea id="bulkText" placeholder="周六上午8:30-10:00，名单：张三、李四&#10;周六下午14:30-16:00，名单：钱七、孙八"></textarea></div>'
+    + '<div class="preview" id="bulkPreview">还没有解析</div>'
+    + '<div class="modal-actions"><button type="button" class="btn" id="bCancel">取消</button>'
+    + '<button type="button" class="btn" id="bParse">解析预览</button>'
+    + '<button type="button" class="btn primary" id="bImport">导入</button></div>'
+  );
+  var ta = m.querySelector('#bulkText');
+  var pv = m.querySelector('#bulkPreview');
+  function doParse(){
+    var rows = parseBulk(ta.value);
+    if(!rows.length){
+      pv.textContent = '没解析出任何时段。请检查每行是否含「周六上午8:30-10:00，名单：」这样的格式。';
+      return [];
+    }
+    pv.textContent = rows.map(function(r){
+      return r.day + (r.period||'') + ' ' + r.start + '–' + r.end + '　' + r.names.length + ' 人：' + r.names.join('、');
+    }).join('\n');
+    return rows;
+  }
+  m.querySelector('#bCancel').onclick = closeModal;
+  m.querySelector('#bParse').onclick = function(){ doParse(); };
+  m.querySelector('#bImport').onclick = function(){
+    var rows = parseBulk(ta.value);
+    if(!rows.length){ doParse(); return; }
+    var created = 0, persons = 0;
+    var firstStatus = state.statuses[0].id;
+    rows.forEach(function(r){
+      var target = null;
+      state.slots.forEach(function(s){
+        if(s.day === r.day && (s.period||'') === r.period && s.start === r.start && s.end === r.end) target = s;
+      });
+      if(!target){
+        target = { id:uid('s'), day:r.day, period:r.period, start:r.start, end:r.end, note:'' };
+        state.slots.push(target);
+        created++;
+      }
+      var exists = {};
+      entriesOf(target.id).forEach(function(e){ exists[e.name] = 1; });
+      var rank = maxRank(target.id);
+      r.names.forEach(function(n){
+        if(exists[n]) return;
+        exists[n] = 1;
+        state.entries.push({ id:uid('e'), slotId:target.id, name:n, statusId:firstStatus, rank:++rank });
+        persons++;
+      });
+    });
+    closeModal(); save(); render();
+    toast('新建 ' + created + ' 个时段，新增 ' + persons + ' 人');
+  };
+  ta.focus();
+}
+
+function openStatusesModal(){
+  var m = openModal(
+    '<h3>管理状态标签</h3>'
+    + '<p style="color:#6b7280;font-size:13px;margin-bottom:10px">可以改名、换颜色，或加一个自己的状态（比如「待补」）。删掉的状态里的人会自动归到第一个状态。</p>'
+    + '<div id="stList"></div>'
+    + '<div class="modal-actions"><button type="button" class="btn" id="stAdd">＋ 加一个状态</button><span style="flex:1"></span>'
+    + '<button type="button" class="btn" id="stCancel">取消</button>'
+    + '<button type="button" class="btn primary" id="stSave">保存</button></div>'
+  );
+  var list = m.querySelector('#stList');
+  var draft = state.statuses.map(function(s){ return { id:s.id, label:s.label, color:s.color }; });
+  function paint(){
+    list.innerHTML = draft.map(function(s, i){
+      return '<div class="status-row"><i class="dot" style="--c:' + s.color + '"></i>'
+        + '<input type="text" data-i="' + i + '" value="' + esc(s.label) + '" maxlength="12">'
+        + '<input type="color" data-ci="' + i + '" value="' + s.color + '">'
+        + '<button type="button" class="btn sm danger" data-di="' + i + '">删除</button></div>';
+    }).join('');
+  }
+  paint();
+  list.addEventListener('input', function(ev){
+    var t = ev.target;
+    if(t.getAttribute('data-i') != null) draft[+t.getAttribute('data-i')].label = t.value;
+    if(t.getAttribute('data-ci') != null){
+      draft[+t.getAttribute('data-ci')].color = t.value;
+      paint();
+    }
+  });
+  list.addEventListener('click', function(ev){
+    var b = ev.target.closest('button[data-di]');
+    if(!b) return;
+    var i = +b.getAttribute('data-di');
+    if(draft.length <= 1){ toast('至少要留一个状态'); return; }
+    draft.splice(i,1);
+    paint();
+  });
+  m.querySelector('#stAdd').onclick = function(){
+    draft.push({ id:uid('st'), label:'新状态', color:'#8b5cf6' });
+    paint();
+  };
+  m.querySelector('#stCancel').onclick = closeModal;
+  m.querySelector('#stSave').onclick = function(){
+    var clean = draft.filter(function(s){ return s.label.trim(); }).map(function(s){
+      return { id:s.id, label:s.label.trim(), color:s.color };
+    });
+    if(!clean.length){ toast('至少要留一个状态'); return; }
+    state.statuses = clean;
+    ensureRefs();
+    closeModal(); save(); render(); toast('状态标签已保存');
+  };
+}
+
+function openHelpModal(){
+  openModal(
+    '<h3>使用说明</h3><div class="help">'
+    + '<p><b>标记</b>：点姓名上的圆点标签，选「未确认 / 已确认 / 请假 / 已到场」。左边的小方框可以多选，选中后底部出现批量条，能一次改状态、换时段或删除。</p>'
+    + '<p><b>排序</b>：右上角下拉切换。<b>时段顺序</b>按时段先后；<b>姓名拼音</b>把人名按拼音排；<b>手动拖拽</b>时直接拖姓名标签——同一张卡片里调顺序，拖到别的卡片就是换时段。</p>'
+    + '<p><b>录入</b>：每张卡片底部输入框回车加一个人，也可以一次粘好几个（顿号、逗号、空格分隔）。整段排班文字用「智能粘贴」更快。</p>'
+    + '<p><b>保存</b>：改完自动存在这台电脑的浏览器里，关掉再开还在。换电脑或清理浏览器前，用「更多 → 备份 JSON」存一份，到新电脑用「恢复 JSON」读回来。</p>'
+    + '<p><b>导出与打印</b>：导出 Excel 是真正的 .xlsx，导出 CSV 用 Excel 打开也不会乱码；打印按当前视图输出 A4，先在打印预览里确认一下。</p>'
+    + '<p><b>小提醒</b>：拼音排序对多音字（曾、单、解）可能排不准，这是浏览器排序规则的限制，需要时用手动拖拽微调。</p>'
+    + '</div><div class="modal-actions"><button type="button" class="btn primary" id="hClose">知道了</button></div>'
+  );
+  document.getElementById('hClose').onclick = closeModal;
+}
+
+/* ==================== 10. 导出 ==================== */
+function fullTimeLabel(slot){
+  return slot.day + (slot.period||'') + ' ' + slot.start + '-' + slot.end;
+}
+function exportRows(){
+  var rows = [['星期','半天','开始','结束','时段','姓名','状态']];
+  sortedSlots().forEach(function(slot){
+    sortEntries(entriesOf(slot.id)).forEach(function(e){
+      rows.push([slot.day, slot.period||'', slot.start, slot.end, fullTimeLabel(slot), e.name, statusLabel(e.statusId)]);
+    });
+  });
+  return rows;
+}
+function csvCell(v){
+  var s = String(v==null?'':v);
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s;
+}
+function toCsv(rows){
+  return '\uFEFF' + rows.map(function(r){ return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
+}
+function download(name, blob){
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 3000);
+}
+function exportCsv(){
+  var csv = toCsv(exportRows());
+  download((state.settings.title||'排班表') + '_' + todayStamp() + '.csv',
+    new Blob([csv], { type:'text/csv;charset=utf-8' }));
+  toast('已导出 CSV');
+}
+function exportXlsx(){
+  var bytes = buildXlsx(exportRows());
+  download((state.settings.title||'排班表') + '_' + todayStamp() + '.xlsx',
+    new Blob([bytes], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  toast('已导出 Excel');
+}
+
+/* ---- 最小 XLSX 写入器（STORE 方式，零依赖） ---- */
+var CRC_TABLE = null;
+function crc32(u8){
+  if(!CRC_TABLE){
+    CRC_TABLE = new Uint32Array(256);
+    for(var n=0;n<256;n++){
+      var c = n;
+      for(var k=0;k<8;k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      CRC_TABLE[n] = c >>> 0;
+    }
+  }
+  var crc = 0xFFFFFFFF;
+  for(var i=0;i<u8.length;i++) crc = CRC_TABLE[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function u8cat(arrs){
+  var len = 0, i;
+  for(i=0;i<arrs.length;i++) len += arrs[i].length;
+  var out = new Uint8Array(len), p = 0;
+  for(i=0;i<arrs.length;i++){ out.set(arrs[i], p); p += arrs[i].length; }
+  return out;
+}
+function le16(n){ return new Uint8Array([n & 255, (n >>> 8) & 255]); }
+function le32(n){ return new Uint8Array([n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255]); }
+function zipStore(files){
+  var enc = new TextEncoder();
+  var parts = [], central = [], offset = 0;
+  var dtime = le16((12 << 11) | (0 << 5) | 0);
+  var ddate = le16(((2026 - 1980) << 9) | (12 << 5) | 1);
+  files.forEach(function(f){
+    var nameBytes = enc.encode(f.name);
+    var data = f.data;
+    var crc = crc32(data);
+    var lh = u8cat([le32(0x04034b50), le16(20), le16(0x0800), le16(0), dtime, ddate,
+      le32(crc), le32(data.length), le32(data.length), le16(nameBytes.length), le16(0), nameBytes]);
+    parts.push(lh, data);
+    var ch = u8cat([le32(0x02014b50), le16(20), le16(20), le16(0x0800), le16(0), dtime, ddate,
+      le32(crc), le32(data.length), le32(data.length), le16(nameBytes.length), le16(0), le16(0),
+      le16(0), le16(0), le32(0), le32(offset), nameBytes]);
+    central.push(ch);
+    offset += lh.length + data.length;
+  });
+  var cdir = u8cat(central);
+  var eocd = u8cat([le32(0x06054b50), le16(0), le16(0), le16(files.length), le16(files.length),
+    le32(cdir.length), le32(offset), le16(0)]);
+  return u8cat(parts.concat([cdir, eocd]));
+}
+function xmlEsc(s){
+  return String(s==null?'':s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c];
+  });
+}
+function colName(i){
+  var s = '', n = i + 1;
+  while(n > 0){
+    var m = (n - 1) % 26;
+    s = String.fromCharCode(65 + m) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+function buildXlsx(rows){
+  var enc = new TextEncoder();
+  var CT = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    + '<Default Extension="xml" ContentType="application/xml"/>'
+    + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+    + '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+    + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+    + '</Types>';
+  var RELS = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+    + '</Relationships>';
+  var WB = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+    + 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+    + '<sheets><sheet name="排班表" sheetId="1" r:id="rId1"/></sheets></workbook>';
+  var WBR = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+    + '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+    + '</Relationships>';
+  var STY = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    + '<fonts count="2"><font><sz val="11"/><name val="宋体"/></font><font><b/><sz val="11"/><name val="宋体"/></font></fonts>'
+    + '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
+    + '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+    + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+    + '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+    + '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
+    + '</styleSheet>';
+
+  var body = '';
+  rows.forEach(function(row, ri){
+    var r = ri + 1;
+    var cells = '';
+    row.forEach(function(v, ci){
+      cells += '<c r="' + colName(ci) + r + '"' + (ri === 0 ? ' s="1"' : '') + ' t="inlineStr"><is><t xml:space="preserve">'
+        + xmlEsc(v) + '</t></is></c>';
+    });
+    body += '<row r="' + r + '">' + cells + '</row>';
+  });
+  var widths = [10, 8, 8, 8, 26, 12, 10];
+  var cols = '';
+  widths.forEach(function(w, i){
+    cols += '<col min="' + (i+1) + '" max="' + (i+1) + '" width="' + w + '" customWidth="1"/>';
+  });
+  var SHEET = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    + '<sheetViews><sheetView workbookViewId="0">'
+    + '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
+    + '</sheetView></sheetViews>'
+    + '<cols>' + cols + '</cols>'
+    + '<sheetData>' + body + '</sheetData></worksheet>';
+
+  return zipStore([
+    { name:'[Content_Types].xml', data: enc.encode(CT) },
+    { name:'_rels/.rels', data: enc.encode(RELS) },
+    { name:'xl/workbook.xml', data: enc.encode(WB) },
+    { name:'xl/_rels/workbook.xml.rels', data: enc.encode(WBR) },
+    { name:'xl/styles.xml', data: enc.encode(STY) },
+    { name:'xl/worksheets/sheet1.xml', data: enc.encode(SHEET) }
+  ]);
+}
+
+/* ==================== 11. 备份与恢复 ==================== */
+function backupJson(){
+  download((state.settings.title||'排班表') + '_备份_' + todayStamp() + '.json',
+    new Blob([JSON.stringify(state, null, 2)], { type:'application/json' }));
+  toast('已备份');
+}
+function restoreJson(){
+  var inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = '.json,application/json';
+  inp.onchange = function(){
+    var f = inp.files[0];
+    if(!f) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      try{
+        var d = JSON.parse(String(reader.result));
+        if(!d || !Array.isArray(d.slots) || !Array.isArray(d.entries)) throw new Error('格式不对');
+        var next = normalize(d);
+        if(!confirm('读入 ' + next.entries.length + ' 条记录，覆盖当前内容？')) return;
+        state = next;
+        save(); render(); toast('已恢复');
+      }catch(err){ alert('这个 JSON 读不了：' + err.message); }
+    };
+    reader.readAsText(f, 'utf-8');
+  };
+  inp.click();
+}
+
+/* ==================== 12. 交互绑定 ==================== */
+function toast(msg){
+  var t = document.getElementById('toast');
+  if(!t) return;
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(t._h);
+  t._h = setTimeout(function(){ t.hidden = true; }, 2200);
+}
+
+function handleCardAct(act){
+  var a = act.getAttribute('data-act');
+  if(a === 'edit-slot'){ openSlotModal(act.getAttribute('data-slot')); return; }
+  if(a === 'del-slot'){ delSlot(act.getAttribute('data-slot')); return; }
+  if(a === 'add'){
+    var row = act.closest('.addrow');
+    var inp = row.querySelector('.add-input');
+    var val = inp.value;
+    inp.value = '';
+    addNames(row.getAttribute('data-slot'), val);
+  }
+}
+
+function bind(){
+  var board = document.getElementById('board');
+  var batch = document.getElementById('batchbar');
+  var titleInput = document.getElementById('titleInput');
+  var search = document.getElementById('search');
+  var filter = document.getElementById('filterStatus');
+  var sortSel = document.getElementById('sortMode');
+
+  titleInput.addEventListener('input', function(){
+    state.settings.title = titleInput.value;
+    renderPrintHead();
+    save();
+  });
+
+  var searchTimer = null;
+  search.addEventListener('input', function(){
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function(){
+      state.settings.query = search.value;
+      render();
+    }, 120);
+  });
+
+  filter.addEventListener('change', function(){
+    state.settings.filterStatus = filter.value;
+    save(); render();
+  });
+
+  sortSel.addEventListener('change', function(){
+    state.settings.sortMode = sortSel.value;
+    save(); render();
+  });
+
+  document.getElementById('viewSeg').addEventListener('click', function(ev){
+    var b = ev.target.closest('button[data-view]');
+    if(!b) return;
+    state.settings.view = b.getAttribute('data-view');
+    save(); render();
+  });
+
+  document.getElementById('btnAddSlot').onclick = function(){ openSlotModal(null); };
+  document.getElementById('btnBulk').onclick = openBulkModal;
+  document.getElementById('btnXlsx').onclick = exportXlsx;
+  document.getElementById('btnCsv').onclick = exportCsv;
+  document.getElementById('btnPrint').onclick = function(){
+    renderPrintHead();
+    setTimeout(function(){ window.print(); }, 60);
+  };
+  document.getElementById('btnBackup').onclick = backupJson;
+  document.getElementById('btnRestore').onclick = restoreJson;
+  document.getElementById('btnStatuses').onclick = openStatusesModal;
+  document.getElementById('btnHelp').onclick = openHelpModal;
+  document.getElementById('btnReset').onclick = function(){
+    if(!confirm('恢复成最初的 6 个时段、31 个人？现在的改动会全部丢掉（建议先备份 JSON）。')) return;
+    state = buildSeed();
+    selected = {};
+    save(); render(); toast('已恢复初始名单');
+  };
+
+  document.getElementById('moreMenu').addEventListener('click', function(ev){
+    if(ev.target.closest('button')) this.open = false;
+  });
+
+  board.addEventListener('click', function(ev){
+    var th = ev.target.closest('th[data-sort]');
+    if(th){
+      state.settings.tableSort = th.getAttribute('data-sort');
+      save(); render();
+      return;
+    }
+    var stb = ev.target.closest('.st-btn');
+    if(stb){
+      openStatusPop(stb, stb.getAttribute('data-entry'));
+      ev.stopPropagation();
+      return;
+    }
+    var chip = ev.target.closest('.chip');
+    if(chip){
+      if(ev.target.classList.contains('pick')) return;
+      openStatusPop(chip, chip.getAttribute('data-entry'));
+      ev.stopPropagation();
+      return;
+    }
+    var act = ev.target.closest('[data-act]');
+    if(act) handleCardAct(act);
+  });
+
+  board.addEventListener('change', function(ev){
+    var chk = ev.target.closest('.pick');
+    if(!chk) return;
+    var chip = chk.closest('.chip');
+    var id = chip.getAttribute('data-entry');
+    if(chk.checked) selected[id] = true; else delete selected[id];
+    chip.classList.toggle('sel', !!chk.checked);
+    renderBatchBar();
+  });
+
+  board.addEventListener('keydown', function(ev){
+    if(ev.key === 'Enter' && ev.target.classList.contains('add-input')){
+      ev.preventDefault();
+      var row = ev.target.closest('.addrow');
+      var v = ev.target.value;
+      ev.target.value = '';
+      addNames(row.getAttribute('data-slot'), v);
+    }
+  });
+
+  batch.addEventListener('click', function(ev){
+    var b = ev.target.closest('button[data-act]');
+    if(!b) return;
+    var a = b.getAttribute('data-act');
+    if(a === 'bclear'){ selected = {}; render(); return; }
+    if(a === 'bset'){ openBatchStatusPop(b); ev.stopPropagation(); return; }
+    if(a === 'bmove'){ openMovePop(b); ev.stopPropagation(); return; }
+    if(a === 'bdel'){
+      var ids = Object.keys(selected).filter(function(k){ return selected[k]; });
+      if(!ids.length) return;
+      if(!confirm('删除选中的 ' + ids.length + ' 个人？')) return;
+      state.entries = state.entries.filter(function(e){ return ids.indexOf(e.id) < 0; });
+      selected = {};
+      save(); render(); toast('已删除 ' + ids.length + ' 人');
+    }
+  });
+
+  board.addEventListener('dragstart', function(ev){
+    var chip = ev.target.closest('.chip');
+    if(!chip) return;
+    dragId = chip.getAttribute('data-entry');
+    ev.dataTransfer.effectAllowed = 'move';
+    try{ ev.dataTransfer.setData('text/plain', dragId); }catch(err){}
+    chip.classList.add('dragging');
+  });
+  board.addEventListener('dragend', function(){
+    dragId = null;
+    $$('.chip.dragging').forEach(function(c){ c.classList.remove('dragging'); });
+    $$('.chips.over').forEach(function(c){ c.classList.remove('over'); });
+    $$('.dropmark').forEach(function(m){ m.remove(); });
+  });
+  board.addEventListener('dragover', function(ev){
+    var box = ev.target.closest('.chips');
+    if(!box || !dragId) return;
+    ev.preventDefault();
+    ev.dataTransfer.dropEffect = 'move';
+    $$('.chips.over').forEach(function(c){ if(c !== box) c.classList.remove('over'); });
+    box.classList.add('over');
+    placeMark(box, ev.clientX, ev.clientY);
+  });
+  board.addEventListener('drop', function(ev){
+    var box = ev.target.closest('.chips');
+    if(!box || !dragId) return;
+    ev.preventDefault();
+    var slotId = box.getAttribute('data-slot');
+    var beforeId = box._before || null;
+    var id = dragId;
+    dragId = null;
+    $$('.chips.over').forEach(function(c){ c.classList.remove('over'); });
+    $$('.dropmark').forEach(function(m){ m.remove(); });
+    moveEntry(id, slotId, beforeId);
+  });
+
+  document.addEventListener('click', function(ev){
+    if(popEl && !popEl.contains(ev.target)) closePop();
+    var menu = document.getElementById('moreMenu');
+    if(menu.open && !menu.contains(ev.target)) menu.open = false;
+  });
+  document.addEventListener('keydown', function(ev){
+    if(ev.key === 'Escape'){
+      if(popEl){ closePop(); return; }
+      var root = document.getElementById('modalRoot');
+      if(root && root.innerHTML) closeModal();
+    }
+  });
+  window.addEventListener('resize', closePop);
+}
+
+function placeMark(box, x, y){
+  var chips = $$('.chip', box);
+  var before = null;
+  for(var i=0;i<chips.length;i++){
+    var r = chips[i].getBoundingClientRect();
+    if(y < r.bottom && (y < r.top || x < r.left + r.width / 2)){ before = chips[i]; break; }
+  }
+  $$('.dropmark', box).forEach(function(m){ m.remove(); });
+  var mark = document.createElement('i');
+  mark.className = 'dropmark';
+  if(before) box.insertBefore(mark, before); else box.appendChild(mark);
+  box._before = before ? before.getAttribute('data-entry') : null;
+}
+
+function moveEntry(id, slotId, beforeId){
+  var e = entryById(id);
+  if(!e) return;
+  var oldSlot = e.slotId;
+  if(oldSlot === slotId && !beforeId && entriesOf(slotId).length <= 1) return;
+  e.slotId = slotId;
+  var list = sortEntries(state.entries.filter(function(x){ return x.slotId === slotId && x.id !== id; }));
+  var idx = list.length;
+  if(beforeId){
+    for(var i=0;i<list.length;i++){ if(list[i].id === beforeId){ idx = i; break; } }
+  }
+  list.splice(idx, 0, e);
+  list.forEach(function(x, i){ x.rank = i + 1; });
+  var oldList = state.entries.filter(function(x){ return x.slotId === oldSlot && x.id !== id; })
+    .sort(function(a,b){ return a.rank - b.rank; });
+  oldList.forEach(function(x, i){ x.rank = i + 1; });
+  state.settings.sortMode = 'manual';
+  save(); render();
+}
+
+/* ==================== 13. 自检 ==================== */
+function btoa64(u8){
+  var s = '', chunk = 0x8000;
+  for(var i=0;i<u8.length;i+=chunk) s += String.fromCharCode.apply(null, u8.subarray(i, i+chunk));
+  return btoa(s);
+}
+
+function runSelfTest(){
+  var L = [], fails = 0;
+  function ok(name, cond, extra){
+    L.push((cond ? 'PASS' : 'FAIL') + ' | ' + name + (extra !== undefined ? ' | ' + extra : ''));
+    if(!cond) fails++;
+  }
+  var seed = buildSeed();
+  var expectNames = SEED_NAMES.reduce(function(a,b){ return a.concat(b); }, []);
+  var expectPer = SEED_NAMES.map(function(a){ return a.length; });
+  ok('预置时段数', seed.slots.length === SEED_SLOTS.length, seed.slots.length + '/' + SEED_SLOTS.length);
+  ok('预置人数', seed.entries.length === expectNames.length, seed.entries.length + '/' + expectNames.length);
+  var per = seed.slots.map(function(s){ return seed.entries.filter(function(e){ return e.slotId === s.id; }).length; });
+  ok('各时段人数与数据源一致', per.join(',') === expectPer.join(','), per.join(',') + ' vs ' + expectPer.join(','));
+  ok('第一人取自数据源', seed.entries[0].name === expectNames[0], seed.entries[0].name);
+  ok('最后一人取自数据源', seed.entries[seed.entries.length-1].name === expectNames[expectNames.length-1],
+    seed.entries[seed.entries.length-1].name);
+  var allNames = seed.entries.map(function(e){ return e.name; });
+  ok('全部姓名与数据源一致', allNames.join('|') === expectNames.join('|'));
+  var uniq = {};
+  seed.entries.forEach(function(e){ uniq[e.slotId + '|' + e.name] = 1; });
+  ok('时段内无重名', Object.keys(uniq).length === seed.entries.length, Object.keys(uniq).length);
+
+  ok('parseLoose 5 个', parseLoose('张三、李四，王五 赵六;孙七').join('/') === '张三/李四/王五/赵六/孙七',
+    parseLoose('张三、李四，王五 赵六;孙七').join('/'));
+  ok('parseLoose 去重去空', parseLoose(' 甲 、甲，乙 ').join('/') === '甲/乙', parseLoose(' 甲 、甲，乙 ').join('/'));
+
+  var bulk = parseBulk('周六上午8:30-10:00，名单：张三、李四\n周六下午 14: 30-16: 00, 名单: 钱七, 孙八');
+  ok('parseBulk 行数=2', bulk.length === 2, bulk.length);
+  ok('parseBulk 时间 08:30/10:00', bulk[0].start === '08:30' && bulk[0].end === '10:00', bulk[0].start + '-' + bulk[0].end);
+  ok('parseBulk 姓名', bulk[0].names.join('/') === '张三/李四', bulk[0].names.join('/'));
+  ok('parseBulk 容错空格', bulk[1].start === '14:30' && bulk[1].names.length === 2, bulk[1].start + ':' + bulk[1].names.length);
+
+  var sorted = sortEntries(seed.entries.filter(function(e){ return e.slotId === seed.slots[0].id; }));
+  var fs = SEED_NAMES[0];
+  ok('卡片内保持录入顺序', sorted[0].name === fs[0] && sorted[fs.length-1].name === fs[fs.length-1],
+    sorted[0].name + '..' + sorted[fs.length-1].name);
+  ok('时段排序 周六上午 早于 周六下午', compareSlots(seed.slots[0], seed.slots[2]) < 0);
+  ok('时段排序 周六 早于 周日', compareSlots(seed.slots[2], seed.slots[3]) < 0);
+  ok('拼音比较器可用', typeof CN.compare('张','李') === 'number');
+
+  var csv = toCsv([['A','B'],['含,逗号','引"号'],['一','二']]);
+  ok('CSV 带 BOM', csv.charCodeAt(0) === 0xFEFF, csv.charCodeAt(0).toString(16));
+  ok('CSV 引号转义', csv.indexOf('"含,逗号"') > 0 && csv.indexOf('""') > 0);
+  ok('CSV 行数=3', csv.trim().split('\r\n').length === 3, csv.trim().split('\r\n').length);
+  ok('CSV 字段内换行加引号', toCsv([['换\n行','x']]).indexOf('"换\n行"') > 0);
+
+  var xb = buildXlsx(exportRows());
+  ok('xlsx 是 ZIP 魔数', xb[0] === 0x50 && xb[1] === 0x4B && xb[2] === 3 && xb[3] === 4,
+    xb[0] + ',' + xb[1] + ',' + xb[2] + ',' + xb[3]);
+  var ascii = '';
+  for(var i=0;i<xb.length;i++) ascii += String.fromCharCode(xb[i]);
+  ok('xlsx 含 sheet1.xml', ascii.indexOf('xl/worksheets/sheet1.xml') > 0);
+  ok('xlsx 含 workbook.xml', ascii.indexOf('xl/workbook.xml') > 0);
+  ok('xlsx 含 [Content_Types].xml', ascii.indexOf('[Content_Types].xml') > 0);
+  ok('xlsx 大小合理', xb.length > 1500 && xb.length < 200000, xb.length);
+
+  var rt = JSON.parse(JSON.stringify(state));
+  ok('状态可序列化往返', rt.entries.length === state.entries.length && rt.slots.length === state.slots.length);
+
+  ok('时间解析', mins('08:30') === 510 && isNaN(mins('abc')), mins('08:30'));
+  ok('DOM 卡片数与数据一致', document.querySelectorAll('#board .card').length === state.slots.length,
+    document.querySelectorAll('#board .card').length + '/' + state.slots.length);
+  ok('DOM chip 数与数据一致', document.querySelectorAll('#board .chip').length === state.entries.length,
+    document.querySelectorAll('#board .chip').length + '/' + state.entries.length);
+  ok('DOM 统计存在', !!document.querySelector('#stats .stat-total'));
+
+  var pre = document.getElementById('testlog');
+  pre.hidden = false;
+  pre.textContent = L.join('\n') + '\n===== ' + (fails ? 'FAIL ' + fails : 'ALL PASS ' + L.length) + ' =====';
+  document.body.setAttribute('data-selftest', fails ? 'fail' : 'ok');
+  document.title = 'TEST ' + (fails ? 'FAIL ' + fails : 'OK');
+  window.__SELFTEST__ = { fails: fails, total: L.length };
+
+  var box = document.getElementById('testxlsx');
+  if(box){
+    box.textContent = btoa64(xb);
+    box.setAttribute('data-bytes', String(xb.length));
+  }
+}
+
+/* ==================== 14. 启动 ==================== */
+function init(){
+  var q = new URLSearchParams(location.search);
+  TEST = q.get('test') === '1';
+  state = load();
+  bind();
+  render();
+  if(TEST) runSelfTest();
+}
+
+init();
+})();
+</script>
+</body>
+</html>
