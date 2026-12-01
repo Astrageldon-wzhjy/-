@@ -9,6 +9,13 @@
 -->
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2563eb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="排班表">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>周末排班表</title>
 <style>
 :root{
@@ -85,6 +92,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   cursor:pointer;font-size:13px;
 }
 .menu-body button:hover{background:#f3f5f8}
+.menu-note{padding:6px 10px 8px;margin-top:4px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
 .warnbar{
   padding:8px 16px;background:#fff7ed;color:#9a3412;border-bottom:1px solid #fed7aa;font-size:13px;
 }
@@ -282,6 +290,8 @@ button,input,select,textarea{font:inherit;color:inherit}
         <button type="button" id="btnReset">恢复初始名单</button>
         <button type="button" id="btnStatuses">管理状态标签</button>
         <button type="button" id="btnHelp">使用说明</button>
+        <button type="button" id="btnReveal" hidden>打开数据文件位置</button>
+        <div class="menu-note" id="embedNote" hidden></div>
       </div>
     </details>
   </div>
@@ -495,8 +505,20 @@ var popEl = null;
 var dragId = null;
 var TEST = false;
 var saveTimer = null;
+var EMBED = (typeof window.__EMBED__ === 'object' && window.__EMBED__) ? window.__EMBED__ : null;
 
 function load(){
+  if(EMBED){
+    try{
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', EMBED.load, false);
+      xhr.send(null);
+      if(xhr.status === 200 && xhr.responseText){
+        var d0 = JSON.parse(xhr.responseText);
+        if(d0 && d0.version === 1 && Array.isArray(d0.slots) && Array.isArray(d0.entries)) return normalize(d0);
+      }
+    }catch(err0){}
+  }
   try{
     var raw = localStorage.getItem(KEY);
     if(raw){
@@ -520,6 +542,17 @@ function writeNow(){
     var w2 = document.getElementById('storageWarn');
     if(w2) w2.hidden = false;
   }
+  if(EMBED){
+    try{
+      fetch(EMBED.save, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(state) })
+        .then(function(r){ setEmbedHint(r.ok ? '已保存' : '保存失败'); })
+        .catch(function(){ setEmbedHint('保存失败，数据仍在本机浏览器'); });
+    }catch(err2){}
+  }
+}
+function setEmbedHint(txt){
+  var n = document.getElementById('embedNote');
+  if(n) n.textContent = '数据文件：' + EMBED.name + (txt ? ' · ' + txt : '');
 }
 function selCount(){ return Object.keys(selected).filter(function(k){ return selected[k]; }).length; }
 
@@ -1508,11 +1541,29 @@ function init(){
   state = load();
   bind();
   render();
+  if(EMBED){
+    var note = document.getElementById('embedNote');
+    if(note){ note.hidden = false; note.textContent = '数据文件：' + EMBED.name; }
+    var rv = document.getElementById('btnReveal');
+    if(rv){
+      rv.hidden = false;
+      rv.onclick = function(){ try{ fetch(EMBED.reveal, { method:'POST' }); }catch(e){} };
+    }
+    if(EMBED.ping) setInterval(function(){ try{ fetch(EMBED.ping, { method:'POST' }); }catch(e){} }, 20000);
+  }
   if(TEST) runSelfTest();
 }
 
 init();
 })();
+</script>
+<script>
+/* 托管到 http(s) 上时注册 service worker，装到主屏后离线也能开；本地双击打开会自动跳过 */
+if('serviceWorker' in navigator && location.protocol.indexOf('http') === 0){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  });
+}
 </script>
 </body>
 </html>

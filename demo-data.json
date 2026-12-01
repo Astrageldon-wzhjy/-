@@ -1,0 +1,168 @@
+{
+  "version": 1,
+  "slots": [
+    {
+      "id": "sl1",
+      "day": "周六",
+      "period": "上午",
+      "start": "08:30",
+      "end": "10:00",
+      "note": ""
+    },
+    {
+      "id": "sl2",
+      "day": "周六",
+      "period": "上午",
+      "start": "10:30",
+      "end": "12:00",
+      "note": ""
+    },
+    {
+      "id": "sl3",
+      "day": "周六",
+      "period": "下午",
+      "start": "14:30",
+      "end": "16:00",
+      "note": ""
+    },
+    {
+      "id": "sl4",
+      "day": "周日",
+      "period": "上午",
+      "start": "08:30",
+      "end": "10:00",
+      "note": ""
+    },
+    {
+      "id": "sl5",
+      "day": "周日",
+      "period": "上午",
+      "start": "10:30",
+      "end": "12:00",
+      "note": ""
+    },
+    {
+      "id": "sl6",
+      "day": "周日",
+      "period": "下午",
+      "start": "14:30",
+      "end": "16:00",
+      "note": ""
+    }
+  ],
+  "entries": [
+    {
+      "id": "e1",
+      "slotId": "sl1",
+      "name": "张三",
+      "statusId": "s_un",
+      "rank": 1
+    },
+    {
+      "id": "e2",
+      "slotId": "sl1",
+      "name": "李四",
+      "statusId": "s_un",
+      "rank": 2
+    },
+    {
+      "id": "e3",
+      "slotId": "sl1",
+      "name": "王五",
+      "statusId": "s_un",
+      "rank": 3
+    },
+    {
+      "id": "e4",
+      "slotId": "sl1",
+      "name": "赵六",
+      "statusId": "s_un",
+      "rank": 4
+    },
+    {
+      "id": "e5",
+      "slotId": "sl2",
+      "name": "钱七",
+      "statusId": "s_un",
+      "rank": 1
+    },
+    {
+      "id": "e6",
+      "slotId": "sl2",
+      "name": "孙八",
+      "statusId": "s_un",
+      "rank": 2
+    },
+    {
+      "id": "e7",
+      "slotId": "sl3",
+      "name": "周九",
+      "statusId": "s_un",
+      "rank": 1
+    },
+    {
+      "id": "e8",
+      "slotId": "sl3",
+      "name": "吴十",
+      "statusId": "s_un",
+      "rank": 2
+    },
+    {
+      "id": "e9",
+      "slotId": "sl4",
+      "name": "郑一",
+      "statusId": "s_un",
+      "rank": 1
+    },
+    {
+      "id": "e10",
+      "slotId": "sl5",
+      "name": "王二",
+      "statusId": "s_un",
+      "rank": 1
+    },
+    {
+      "id": "e11",
+      "slotId": "sl5",
+      "name": "冯三",
+      "statusId": "s_un",
+      "rank": 2
+    },
+    {
+      "id": "e12",
+      "slotId": "sl6",
+      "name": "陈四",
+      "statusId": "s_un",
+      "rank": 1
+    }
+  ],
+  "statuses": [
+    {
+      "id": "s_un",
+      "label": "未确认",
+      "color": "#f59e0b"
+    },
+    {
+      "id": "s_ok",
+      "label": "已确认",
+      "color": "#10b981"
+    },
+    {
+      "id": "s_off",
+      "label": "请假",
+      "color": "#ef4444"
+    },
+    {
+      "id": "s_in",
+      "label": "已到场",
+      "color": "#3b82f6"
+    }
+  ],
+  "settings": {
+    "title": "周末排班表",
+    "sortMode": "time",
+    "view": "cards",
+    "tableSort": "slot",
+    "groupByStatus": false
+  }
+}
